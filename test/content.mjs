@@ -7,13 +7,13 @@
 // from THEME_KEYS now, so most of what follows checks that the generated
 // markup still carries everything the hand-written version did.
 import { chromium } from 'playwright';
-import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = process.argv[2] || 'http://localhost:8080';
-const SRC = readFileSync(fileURLToPath(new URL('../script.js', import.meta.url)), 'utf8');
+const SRC = readFileSync(fileURLToPath(new URL('../words.js', import.meta.url)), 'utf8');
 const THEME_NAMES = [...SRC.match(/const THEMES = \{([\s\S]*?)\n {2}\};/)[1]
   .matchAll(/^\s{4}(\w+):\s*\[/gm)].map(m => m[1]);
 
@@ -228,6 +228,24 @@ for (const [label, iso, expected] of [
     catch { return true; }
   });
   check('every screenshot the docs reference exists', missing.length === 0, missing.join(', '));
+
+  // CLAUDE.md's file tree is how the next session learns the layout, and it
+  // described `app.js` and a `words.js` that did not exist for the whole time
+  // the code lived in one script.js. Pin it to what is actually on disk.
+  const claude = readFileSync(fileURLToPath(new URL('../CLAUDE.md', import.meta.url)), 'utf8');
+  const tree = (claude.match(/```\nwordguess\/([\s\S]*?)```/) || [])[1] || '';
+  const documented = [...tree.matchAll(/([\w-]+\.(?:json|js|css|html))\b/g)].map(m => m[1]);
+  const onDisk = readdirSync(fileURLToPath(new URL('../', import.meta.url)))
+    // package*.json is npm's, .mcp.json is tooling — neither is app source
+    .filter(f => /\.(json|js|css|html)$/.test(f) && !f.startsWith('.') && !f.startsWith('package'));
+
+  const undocumented = onDisk.filter(f => !documented.includes(f));
+  check('CLAUDE.md documents every source file at the repo root',
+    undocumented.length === 0, `missing from the tree: ${undocumented.join(', ')}`);
+
+  const phantom = [...new Set(documented)].filter(f => !onDisk.includes(f));
+  check('CLAUDE.md documents no file that does not exist',
+    phantom.length === 0, `named but absent: ${phantom.join(', ')}`);
 }
 
 await browser.close();

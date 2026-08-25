@@ -20,7 +20,7 @@ const base = process.argv[2] || 'http://localhost:8080';
 // A word that really is in the shipped valid set, so the challenge link is
 // honoured and its banner is on screen to be measured. Same source of truth as
 // test/challenge-links.mjs — read from the merge statements in script.js.
-const SRC = readFileSync(fileURLToPath(new URL('../script.js', import.meta.url)), 'utf8');
+const SRC = readFileSync(fileURLToPath(new URL('../words.js', import.meta.url)), 'utf8');
 const GOOD = [...SRC.match(/const EXTRA_6 = \[([\s\S]*?)\n\s*\];/)[1]
   .matchAll(/'([^']*)'/g)].map(x => x[1])[0];
 

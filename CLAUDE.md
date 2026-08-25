@@ -12,16 +12,28 @@ Single-page application delivered as static files:
 
 ```
 wordguess/
-├── index.html        # Shell: grid, keyboard, modal scaffolding
+├── index.html        # Shell: grid, keyboard, modal and settings scaffolding
 ├── style.css         # All visual styles (see design system skill)
-├── app.js            # Game logic: state machine, input handling, win/lose
-├── words.js          # Exported word list and daily-word picker
+├── words.js          # Word data: answer lists, per-length pools, themed and
+│                     #   seasonal lists, VALID_SET. Loaded before script.js
+├── script.js         # Game logic: state machine, input, modes, stats, a11y
+├── i18n.js           # Translations (EN + MY) and the t() helper
+├── sw.js             # Service worker: offline cache, network-first document
+├── manifest.json     # PWA manifest
+├── test/             # 11 suites, run by test/run.mjs via `npm test`
+├── tools/            # screenshots.mjs and the og-image template
 └── .claude/
     ├── skills/
     │   └── design-system/SKILL.md
     └── agents/
         └── design-reviewer.md
 ```
+
+`words.js` and `i18n.js` are classic scripts loaded before `script.js`; each
+hangs its exports on `window.WG`, the single global this project allows. There
+is no build step, so load order in `index.html` is the dependency graph — and
+anything added there has to be added to `ASSETS` in `sw.js` too, which
+`test/offline.mjs` enforces.
 
 ## Build slices
 

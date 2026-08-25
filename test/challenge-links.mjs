@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const base = process.argv[2] || 'http://localhost:8080';
-const SRC = readFileSync(fileURLToPath(new URL('../script.js', import.meta.url)), 'utf8');
+const SRC = readFileSync(fileURLToPath(new URL('../words.js', import.meta.url)), 'utf8');
 
 // A word that really is in the shipped valid set, so the good-link case is not
 // testing a word the game would reject for unrelated reasons.

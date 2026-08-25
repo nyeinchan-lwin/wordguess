@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const SRC = readFileSync(fileURLToPath(new URL('../script.js', import.meta.url)), 'utf8');
+const SRC = readFileSync(fileURLToPath(new URL('../words.js', import.meta.url)), 'utf8');
 const PLAYABLE = [4, 5, 6, 7];   // word lengths the UI offers
 
 const results = [];

@@ -11,10 +11,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const base = process.argv[2] || 'http://localhost:8080';
-const SRC = readFileSync(fileURLToPath(new URL('../script.js', import.meta.url)), 'utf8');
+const SRC   = readFileSync(fileURLToPath(new URL('../script.js', import.meta.url)), 'utf8');
+const WORDS = readFileSync(fileURLToPath(new URL('../words.js', import.meta.url)), 'utf8');
 
 const DAILY_LENGTH = Number(SRC.match(/const DAILY_LENGTH = (\d+);/)[1]);
-const GUESSES = [...SRC.match(/const ANSWERS = \[([\s\S]*?)\n\s*\];/)[1]
+const GUESSES = [...WORDS.match(/const ANSWERS = \[([\s\S]*?)\n\s*\];/)[1]
   .matchAll(/'([^']*)'/g)].map(x => x[1]).filter(w => w.length === DAILY_LENGTH).slice(0, 6);
 
 // Deliberately varied settings: none of them may change the puzzle.

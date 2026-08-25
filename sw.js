@@ -20,6 +20,7 @@ const ASSETS = [
   './index.html',
   './style.css',
   './script.js',
+  './words.js',
   './i18n.js',
   './manifest.json',
 ];
