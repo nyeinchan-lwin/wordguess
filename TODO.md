@@ -2,8 +2,17 @@
 
 ## ▶️ Start here next session
 
-Stopped 2026-08-10. Working tree clean, `npm test` green (7 suites, 287 assertions).
-Every numbered defect (#38–#62) is closed; what remains is feature backlog.
+Stopped 2026-08-11. Working tree clean, `npm test` green (11 suites, 483 assertions).
+
+**Every numbered item is closed except #32 and #33**, and those two are not
+small tasks that were skipped — they need a server. `CLAUDE.md` commits this
+project to plain HTML, CSS and JavaScript with no build step and no
+dependencies, so a global leaderboard or live friend challenges would change
+what the project is. Faking either against `localStorage` would be worse than
+not having it. That is a decision to take deliberately, not a ticket to pick up.
+
+#15 and #19 were closed without being built, each for a stated reason — see
+their rows. Do not reopen them without reading those first.
 Everything is pushed, and GitHub Pages is serving it — the 2026-08-06 deploy had
 failed (Pages' own deploy step timed out at 10 minutes, nothing to do with the
 code), so the live site sat five days behind `main` until it was rebuilt.
@@ -23,9 +32,19 @@ Planned order:
    2026-08-09. Contrast is now swept rather than spot-checked: every visible
    text node, both screens, a challenge link, four colour modes.
 4. ~~**#60–#61** — dead CSS and design-system drift.~~ ✅ Done 2026-08-10.
-5. The rest of the older backlog (#3–#19) — all feature work now, no known
-   defects outstanding. #15 may be a no-op; #19 is largely covered by the
-   seven suites that now exist.
+5. ~~The rest of the older backlog (#3–#37).~~ ✅ Done 2026-08-11. Six of them
+   turned out to be already delivered and never ticked off (#3, #36), closed as
+   wrong-premise (#4), or closed as would-be-regressions (#15, #19) — verify
+   before building, the backlog was older than the code.
+
+**Nothing is queued.** The recurring problem this session was not missing
+features but silent drift: screenshots twice, the manifest colour, the OG image
+URL pointing at a 404, confetti colours, the design-system skill, and the README
+claiming two game modes against a menu of five. None of it failed a test or
+threw an error. Most now has a check behind it — the manifest colour is pinned
+to `--color-accent`, the service worker's asset list to what `index.html`
+loads, and the docs' counts to the data. If you add anything, add the check
+that keeps it honest at the same time.
 
 Run `npm test` before and after anything — it catches all of the fixes above regressing.
 
@@ -199,7 +218,7 @@ agent's report and should be reproduced before being acted on.
 | # | Feature | Effort | Notes |
 |---|---------|--------|-------|
 | 14 | ~~**Screen reader theme announcement**~~ | ~~Trivial~~ | ~~Announce "Theme: Animals" when selected~~ ✅ |
-| 15 | **Keyboard navigation for themes** | Trivial | Stats tabs ✅ (arrow keys done). Menu theme chips still Tab-only — that is spec-correct for a button group, so this may be a no-op; only worth doing if 12 tab stops feels tedious |
+| 15 | ~~**Keyboard navigation for themes**~~ | ~~Trivial~~ | ~~Closed 2026-08-11 — not built, on purpose~~ ✅ — the stats tabs already have arrow keys, because a tablist is a single composite widget and that is what the pattern requires. The menu theme chips are a plain group of buttons, where Tab between them **is** the correct behaviour; adding roving tabindex there would take twelve independently reachable controls and hide eleven of them behind arrow keys a user has no reason to expect. Building this would be a regression, not a feature |
 | 16 | ~~**High contrast theme chips**~~ | ~~Trivial~~ | ~~Closed 2026-08-08~~ ✅ — superseded by #57. Chips take their colours from `--color-accent`/`--color-state-text`, so the per-state text tokens and the darkened accent cover them; `body.hc` needs no chip-specific rules |
 
 ### Technical
@@ -207,7 +226,7 @@ agent's report and should be reproduced before being acted on.
 |---|---------|--------|-------|
 | 17 | ~~**Service worker update**~~ | ~~Small~~ | ~~Done 2026-08-11~~ ✅ — the item asked to cache theme word lists, which was already true (they live in `script.js`). Reading the file turned up two real defects instead. **`i18n.js` was absent from `ASSETS`** despite `index.html:246` loading it — Chromium's own HTTP cache covers for it in practice, so the offline assertions still pass without the fix, but it was never actually guaranteed offline. **The worker answered everything cache-first under a name that never changed**, so a returning visitor kept the files they first received: `wordguess-v1` was written in `3bd3809` and 64 commits shipped behind it. Now `v2`, network-first for the document (which decides what assets are asked for) and stale-while-revalidate for the rest. Guarded by `test/offline.mjs`, including a static check that whatever `index.html` references locally is in `ASSETS` — that is the class of bug, not just the instance |
 | 18 | ~~**Performance audit**~~ | ~~Medium~~ | ~~Closed 2026-08-11~~ ✅ — measured rather than done. Core payload is 169,075 B raw / **45,355 B gzipped** with no framework and no dependencies, so there is nothing to chase. The suggested fix aims at the wrong target: word data is 28,363 B of `script.js` (29%) and `THEMES` alone is only 6,390 B, so lazy-loading themes saves a few KB gzipped in exchange for an extra request and a load-order dependency. No minification, which is the no-build-step architecture working as intended and mostly recovered by gzip |
-| 19 | **Unit tests** | Medium | Test theme filtering, validation, stats |
+| 19 | ~~**Unit tests**~~ | ~~Medium~~ | ~~Closed 2026-08-11 — overtaken~~ ✅ — it asked for tests of theme filtering, validation and stats. All three are covered well past what it describes: `test/wordlists.mjs` rebuilds `VALID_SET` from the merge statements actually present in `script.js` and enforces the pool floors; `test/content.mjs` exercises the custom-list validator directly; `test/game-modes.mjs` asserts which modes may touch the record and checks the stats migration. Eleven suites, 483 assertions. Nothing here is worth writing a second time in a different style |
 | 20 | ~~**E2E tests**~~ | ~~Medium~~ | ~~`npm test` runs `test/run.mjs`, which serves the project and runs both suites (game flow + ARIA)~~ ✅ |
 
 ---
