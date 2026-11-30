@@ -412,6 +412,75 @@ const modalOpen = page => page.$eval('[data-modal]', el => !el.hidden);
   await ctx.close();
 }
 
+// ── Hard mode, and the three ways a guess is refused ─────────────
+// Hard mode shipped in slice 7 and had no test of any kind — it appeared in
+// the suites only as `hard: false` in settings fixtures. It is also the reason
+// `rejectGuess(null)` exists: hard mode raises its own specific message, so the
+// shared helper must not overwrite it with a generic one.
+//
+// The obvious trap, which caught an earlier ad-hoc check of mine: a word that
+// breaks hard mode but is not in VALID_SET gets refused one guard earlier, so
+// the test passes while proving nothing. SCRUB below is a real word.
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+
+  const toast = () => page.$eval('[data-toast]', e => e.hidden ? '' : e.textContent.trim()).catch(() => '');
+  // typed tiles are "tbd"; only a submitted row has evaluated states
+  const evaluated = () => page.$$eval('[data-grid] .tile',
+    t => t.filter(x => ['correct', 'present', 'absent'].includes(x.dataset.state)).length);
+  const clear = async n => { for (let i = 0; i < n; i++) await page.keyboard.press('Backspace'); };
+  const type = async w => { for (const c of w) await page.keyboard.press(c); };
+
+  const start = async hard => {
+    await page.goto(`${base}/?w=CRANE&t=all&l=5`, { waitUntil: 'networkidle' });
+    await page.evaluate(h => localStorage.setItem('wg_settings', JSON.stringify(
+      { dark: false, hc: false, easy: false, hard: h, theme: 'all',
+        wordLength: 5, wordDifficulty: 'any', sound: false, haptics: false })), hard);
+    await page.goto(`${base}/?w=CRANE&t=all&l=5`, { waitUntil: 'networkidle' });
+    await page.click('button[data-target="en"]:not([data-daily]):not([data-tournament]):not([data-practice]):not([data-timed])');
+    await page.waitForSelector('[data-screen="en"]:not([hidden])');
+    await page.waitForTimeout(350);
+  };
+
+  await start(true);
+
+  // each guard keeps its own message after being collapsed into rejectGuess()
+  await type('CRA'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  check('refusal: a short guess says so', /enough/i.test(await toast()), await toast());
+  check('refusal: a short guess is not evaluated', await evaluated() === 0, `${await evaluated()}`);
+  await clear(3);
+
+  await type('ZZZZZ'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  check('refusal: a non-word says so', /valid/i.test(await toast()), await toast());
+  check('refusal: a non-word is not evaluated', await evaluated() === 0, `${await evaluated()}`);
+  await clear(5);
+
+  // CRATE against CRANE reveals C, R, A and E in place
+  await type('CRATE'); await page.keyboard.press('Enter'); await page.waitForTimeout(2400);
+  const afterFirst = await evaluated();
+  check('hard mode: a legal guess is accepted', afterFirst === 5, `${afterFirst} evaluated`);
+
+  await type('SCRUB'); await page.keyboard.press('Enter'); await page.waitForTimeout(700);
+  const msg = await toast();
+  check('hard mode: a valid word dropping a revealed letter is refused',
+    await evaluated() === afterFirst, `evaluated went to ${await evaluated()}`);
+  check('hard mode: it names the letter it wants, not a generic message',
+    /position/i.test(msg) && !/valid|enough/i.test(msg), `toast "${msg}"`);
+  check('hard mode: no page errors', errors.length === 0, errors.join(' | '));
+
+  // and the same word is fine with hard mode off — proving it was hard mode
+  await start(false);
+  await type('CRATE'); await page.keyboard.press('Enter'); await page.waitForTimeout(2400);
+  const base2 = await evaluated();
+  await type('SCRUB'); await page.keyboard.press('Enter'); await page.waitForTimeout(2400);
+  check('hard mode off: the same word is accepted', await evaluated() > base2,
+    `${base2} -> ${await evaluated()}`);
+  await ctx.close();
+}
+
 await browser.close();
 
 let failed = 0;

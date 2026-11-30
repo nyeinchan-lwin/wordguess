@@ -967,6 +967,74 @@
     return s;
   }
 
+  // Split out of renderStats, which was doing four unrelated jobs in 92 lines.
+  // This one is a cross-theme view: it reads the whole stats object, not the
+  // selected theme, and so does not change as the tabs do.
+  function renderPopularity(statsData) {
+  // #35 — which themes get played, ranked. The per-theme counts already
+  // existed; nothing had ever put them side by side.
+  document.querySelectorAll('[data-popularity]').forEach(container => {
+    container.innerHTML = '';
+    const ranked = THEME_KEYS
+      .filter(k => k !== 'all')
+      .map(k => ({ key: k, played: (statsData[k] && statsData[k].played) || 0 }))
+      .filter(r => r.played > 0)
+      .sort((a, b) => b.played - a.played);
+
+    const title = document.createElement('p');
+    title.className = 'popularity-title';
+    title.textContent = t('popularity');
+    container.appendChild(title);
+
+    if (!ranked.length) {
+      const empty = document.createElement('p');
+      empty.className = 'popularity-title';
+      empty.textContent = t('no_games_yet');
+      container.appendChild(empty);
+      return;
+    }
+
+    const top = ranked[0].played;
+    for (const { key, played } of ranked) {
+      const row = document.createElement('div');
+      row.className = 'pop-row';
+      const pct = Math.round((played / top) * 100);
+      const label = document.createElement('span');
+      label.className = 'pop-label';
+      label.textContent = t('theme_' + key);
+      const wrap = document.createElement('div');
+      wrap.className = 'pop-bar-wrap';
+      const bar = document.createElement('div');
+      bar.className = 'pop-bar';
+      bar.style.width = `${pct}%`;
+      wrap.appendChild(bar);
+      const count = document.createElement('span');
+      count.className = 'pop-count';
+      count.textContent = played;
+      row.append(label, wrap, count);
+      container.appendChild(row);
+    }
+  });
+  }
+
+  // The guess-distribution chart for whichever theme is selected.
+  function renderDistribution(themeStats) {
+  // Distribution chart
+  const maxDist = Math.max(...themeStats.distribution, 1);
+  document.querySelectorAll('[data-dist]').forEach(container => {
+    container.innerHTML = '';
+    const distLen = themeStats.distribution.length;
+    for (let i = 0; i < distLen; i++) {
+      const count = themeStats.distribution[i] || 0;
+      const pctBar = Math.round((count / maxDist) * 100);
+      const row = document.createElement('div');
+      row.className = 'dist-row';
+      row.innerHTML = `<span class="dist-label">${i + 1}</span><div class="dist-bar-wrap"><div class="dist-bar" style="width:${pctBar}%"></div></div><span class="dist-count">${count}</span>`;
+      container.appendChild(row);
+    }
+  });
+  }
+
   function renderStats(s) {
     const statsData = s || loadStats();
     const themeStats = statsData[activeStatsTheme] || emptyThemeStats();
@@ -987,65 +1055,8 @@
       : '—';
     document.querySelectorAll('[data-stat="avg-time"]').forEach(el => { el.textContent = avgText; });
 
-    // #35 — which themes get played, ranked. The per-theme counts already
-    // existed; nothing had ever put them side by side.
-    document.querySelectorAll('[data-popularity]').forEach(container => {
-      container.innerHTML = '';
-      const ranked = THEME_KEYS
-        .filter(k => k !== 'all')
-        .map(k => ({ key: k, played: (statsData[k] && statsData[k].played) || 0 }))
-        .filter(r => r.played > 0)
-        .sort((a, b) => b.played - a.played);
-
-      const title = document.createElement('p');
-      title.className = 'popularity-title';
-      title.textContent = t('popularity');
-      container.appendChild(title);
-
-      if (!ranked.length) {
-        const empty = document.createElement('p');
-        empty.className = 'popularity-title';
-        empty.textContent = t('no_games_yet');
-        container.appendChild(empty);
-        return;
-      }
-
-      const top = ranked[0].played;
-      for (const { key, played } of ranked) {
-        const row = document.createElement('div');
-        row.className = 'pop-row';
-        const pct = Math.round((played / top) * 100);
-        const label = document.createElement('span');
-        label.className = 'pop-label';
-        label.textContent = t('theme_' + key);
-        const wrap = document.createElement('div');
-        wrap.className = 'pop-bar-wrap';
-        const bar = document.createElement('div');
-        bar.className = 'pop-bar';
-        bar.style.width = `${pct}%`;
-        wrap.appendChild(bar);
-        const count = document.createElement('span');
-        count.className = 'pop-count';
-        count.textContent = played;
-        row.append(label, wrap, count);
-        container.appendChild(row);
-      }
-    });
-
-    // Distribution chart
-    const maxDist = Math.max(...themeStats.distribution, 1);
-    document.querySelectorAll('[data-dist]').forEach(container => {
-      container.innerHTML = '';
-      const distLen = themeStats.distribution.length;
-      for (let i = 0; i < distLen; i++) {
-        const count = themeStats.distribution[i] || 0;
-        const pctBar = Math.round((count / maxDist) * 100);
-        const row = document.createElement('div');
-        row.className = 'dist-row';
-        row.innerHTML = `<span class="dist-label">${i + 1}</span><div class="dist-bar-wrap"><div class="dist-bar" style="width:${pctBar}%"></div></div><span class="dist-count">${count}</span>`;
-        container.appendChild(row);
-      }
-    });
+    renderPopularity(statsData);
+    renderDistribution(themeStats);
 
     // Sync theme tabs — roving tabindex: only the selected tab is in tab order
     document.querySelectorAll('[data-stats-theme]').forEach(btn => {
@@ -1419,31 +1430,26 @@
     return true;
   }
 
+  // Refuse the current guess: shake the row, say why if there is anything to
+  // say, and make the same noise every other refusal makes. `messageKey` is
+  // null for hard mode, which has already toasted the specific letter it wants.
+  function rejectGuess(messageKey) {
+    shakeRow(eng.currentRow);
+    if (messageKey) toast(t(messageKey));
+    if (loadSettings().sound) Sound.buzz();
+    buzz([30, 40, 30]);
+  }
+
   function submitGuess() {
     if (submitting) return;
 
-    if (eng.currentInput.length < COLS) {
-      shakeRow(eng.currentRow);
-      toast(t('not_enough'));
-      if (loadSettings().sound) Sound.buzz();
-      buzz([30, 40, 30]);
-      return;
-    }
-
-    if (!VALID_SET.has(eng.currentInput)) {
-      shakeRow(eng.currentRow);
-      toast(t('not_valid'));
-      if (loadSettings().sound) Sound.buzz();
-      buzz([30, 40, 30]);
-      return;
-    }
-
-    if (!validateHardMode(eng.currentInput)) {
-      shakeRow(eng.currentRow);
-      if (loadSettings().sound) Sound.buzz();
-      buzz([30, 40, 30]);
-      return;
-    }
+    // Every refusal shakes, buzzes and vibrates identically; only the message
+    // differs, and hard mode raises its own before getting here. Three copies
+    // of this is how the haptics in #11 had to be pasted in three times — a
+    // fourth reason to refuse would be a fourth chance to miss one.
+    if (eng.currentInput.length < COLS)        return rejectGuess('not_enough');
+    if (!VALID_SET.has(eng.currentInput))      return rejectGuess('not_valid');
+    if (!validateHardMode(eng.currentInput))   return rejectGuess(null);
 
     submitting = true;
 
